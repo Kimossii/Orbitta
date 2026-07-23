@@ -1,35 +1,16 @@
 {
-  "name": "depthmap-cli",
-  "version": "1.0.0",
-  "description": "Extrai fotogramas de vídeos, localmente e sem GPU, para alimentar um visualizador \"arrastar para rodar\" — sem depender de serviços externos.",
-  "type": "module",
-  "bin": {
-    "depthmap-ui": "./bin/depthmap-ui.js",
-    "spinview": "./bin/spinview.js"
-  },
-  "main": "src/index.js",
-  "engines": {
-    "node": ">=18"
-  },
-  "scripts": {
-    "ui": "node bin/depthmap-ui.js",
-    "test": "node --test"
-  },
-  "keywords": [
-    "video",
-    "spin-viewer",
-    "360",
-    "ffmpeg"
-  ],
-  "license": "MIT",
-  "author": "ONE TIC SOLUTION, Lda.",
-  "dependencies": {
-    "archiver": "^8.0.0",
-    "commander": "^15.0.0",
-    "express": "^5.2.1",
-    "multer": "^2.2.0"
-  },
-  "devDependencies": {
-    "jsdom": "^29.1.1"
-  }
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@tailwindcss/vite": "^4.0.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^3.1",
+        "tailwindcss": "^4.0.0",
+        "vite": "^8.0.0"
+    }
 }

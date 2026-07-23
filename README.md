@@ -1,103 +1,58 @@
-# depthmap-cli
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
-Ferramenta de linha de comandos que extrai **fotogramas de um vídeo** para
-criar um visualizador "arrastar para rodar" — a mesma técnica dos viewers
-360° de produtos em e-commerce: arrastar o rato ou o dedo troca o
-fotograma consoante a distância arrastada, dando a sensação de "rodar" o
-espaço captado.
+<p align="center">
+<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
+<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+</p>
 
-Não é reconstrução 3D real, não usa nenhum modelo de IA nem GPU — só
-[ffmpeg](https://ffmpeg.org/) para extrair os fotogramas e JavaScript puro
-para os mostrar. Tudo corre localmente e sem depender de serviços externos.
+## About Laravel
 
-## Requisitos
+Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
 
-- Node.js 18 ou superior
-- [ffmpeg](https://ffmpeg.org/) instalado e disponível no PATH
-  - Windows: `winget install ffmpeg` (ou `choco install ffmpeg`)
-  - macOS: `brew install ffmpeg`
-  - Linux: `sudo apt install ffmpeg`
+- [Simple, fast routing engine](https://laravel.com/docs/routing).
+- [Powerful dependency injection container](https://laravel.com/docs/container).
+- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
+- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
+- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
+- [Robust background job processing](https://laravel.com/docs/queues).
+- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
 
-## Instalação
+Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
-```bash
-npm install
-npm link
-```
+## Learning Laravel
 
-O `npm link` torna os comandos `spinview` e `depthmap-ui` disponíveis
-directamente no terminal.
+Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
 
-## Utilização — interface web local (recomendado no dia-a-dia)
+In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
 
-```bash
-npm run ui
-```
+You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
 
-Abre `http://localhost:4488` no browser. Arrasta um ou vários vídeos para
-a página — cada um é processado e o visualizador "arrastar para rodar"
-aparece logo a seguir, com um botão para descarregar os fotogramas em
-`.zip`.
+## Agentic Development
 
-Há também uma página de teste isolada, sem upload nenhum, que gera 12
-fotogramas sintéticos no próprio browser só para experimentar o
-visualizador: `http://localhost:4488/teste-spin.html`.
-
-## Utilização — linha de comandos (para automatizar ou processar em massa)
-
-**Um vídeo:**
-```bash
-spinview ./video-sala.mp4 -o ./fotogramas/sala --frames 60
-```
-
-**Uma pasta inteira (todos os vídeos de um imóvel de uma vez):**
-```bash
-spinview --dir ./videos-imovel-0101 -o ./fotogramas/imovel-0101
-```
-
-Opções disponíveis:
-
-| Opção          | Por omissão | Descrição                                |
-|----------------|-------------|-------------------------------------------|
-| `--frames`     | `60`        | número de fotogramas a extrair            |
-| `--largura`    | `1280`      | largura de saída dos fotogramas (pixeis)  |
-| `--qualidade`  | `78`        | qualidade JPEG, 0–100 (maior = melhor)    |
-
-Cada vídeo processado gera uma pasta com `frame-001.jpg`, `frame-002.jpg`,
-etc., e um `manifest.json` com os metadados da extracção (número de
-fotogramas, dimensões, origem, data).
-
-## O que fazer com o resultado
-
-O componente `public/spin-viewer.js` é standalone e reutilizável — recebe
-um contentor HTML e a lista de URLs dos fotogramas, e devolve controlo
-programático (`goToFrame`, `destroy`). Pensado para ser integrado noutros
-sites (ex.: House4Us) sem depender do resto desta interface.
-
-```html
-<script src="spin-viewer.js"></script>
-<div id="visualizador"></div>
-<script>
-  window.initSpinViewer(document.getElementById('visualizador'), {
-    frames: ['/fotogramas/sala/frame-001.jpg', '/fotogramas/sala/frame-002.jpg', /* ... */],
-    loop: true,
-  });
-</script>
-```
-
-## Testes
+Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
 
 ```bash
-npm test
+composer require laravel/boost --dev
+
+php artisan boost:install
 ```
 
-Usa o `node --test` nativo. Os testes geram os próprios vídeos de teste
-com o gerador de padrões sintéticos do ffmpeg (`testsrc`), por isso não
-precisam de internet nem de ficheiros externos.
+Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
 
-## Limitações a ter em conta
+## Contributing
 
-Isto **não é** uma reconstrução 3D real nem fotogrametria — é uma troca
-sequencial de fotogramas por posição de arrasto. A qualidade do resultado
-depende de o vídeo original ter sido gravado a rodar de forma relativamente
-suave e constante à volta do espaço ou objecto.
+Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+
+## Code of Conduct
+
+In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+
+## Security Vulnerabilities
+
+If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+
+## License
+
+The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
