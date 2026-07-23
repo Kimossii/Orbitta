@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>teste — spin-viewer</title>
+<style>
+:root{
+  --ink:#141119;--mut:#8A8590;--line:#2A2632;--bg:#0E0C13;--panel:#1A1720;
+  --accent:#E8A13C;--sans:system-ui,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#F2F0F5;font-family:var(--sans);min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0}
+.sub{color:var(--mut);font-size:13.5px;margin:6px 0 24px}
+.sub b{color:#F2F0F5}
+
+.painel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.viewer{width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#000;position:relative}
+.spin-viewer__dica{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;pointer-events:none}
+
+.controlos{display:flex;align-items:center;gap:12px;margin-top:14px}
+.controlos label{font-size:12.5px;color:var(--mut);font-weight:700}
+.controlos input[type=range]{flex:1}
+.indice{font-size:12.5px;font-weight:800;color:var(--accent);min-width:52px;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Teste do spin-viewer</h1>
+<p class="sub" id="descricao">Gera <b>12 fotogramas sintéticos</b> (quadrados coloridos numerados) directamente no <i>canvas</i> do browser — sem precisar de vídeo nem de upload. Arrasta com o rato ou o dedo para "rodar".</p>
+
+<div class="painel">
+  <div class="viewer" id="viewer"></div>
+  <div class="controlos">
+    <label for="slider">fotograma</label>
+    <input type="range" id="slider" min="0" max="11" value="0" step="1">
+    <span class="indice" id="indice">1 / 12</span>
+  </div>
+</div>
+</div>
+
+<script type="module" src="/spin-viewer.js"></script>
+<script type="module">
+(function(){
+"use strict";
+
+var descricao=document.getElementById("descricao");
+var viewer=document.getElementById("viewer");
+var slider=document.getElementById("slider");
+var indice=document.getElementById("indice");
+
+var CORES = ["#E8A13C","#5CC98F","#4C9BE8","#E5484D","#B57CE0","#E8D93C",
+             "#3CE8C7","#E87C3C","#7CE05C","#5C7CE0","#E03CB5","#8A8590"];
+
+/** Gera N fotogramas sintéticos (quadrados coloridos numerados) via canvas. */
+function gerarFotogramasSinteticos(total){
+  var frames = [];
+  for(var i=0;i<total;i++){
+    var canvas=document.createElement("canvas");
+    canvas.width=640;canvas.height=480;
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle=CORES[i%CORES.length];
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="rgba(0,0,0,.25)";
+    ctx.fillRect(0,canvas.height/2-60,canvas.width,120);
+    ctx.fillStyle="#141119";
+    ctx.font="bold 160px system-ui, sans-serif";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(String(i+1),canvas.width/2,canvas.height/2);
+    frames.push(canvas.toDataURL("image/jpeg",0.85));
+  }
+  return frames;
+}
+
+/** Constrói os URLs dos fotogramas reais a partir do manifest.json de uma pasta já processada. */
+function carregarFotogramasReais(pasta){
+  return fetch("/resultados/"+pasta+"/manifest.json")
+    .then(function(r){
+      if(!r.ok) throw new Error("pasta não encontrada ou sem manifest.json (" + r.status + ")");
+      return r.json();
+    })
+    .then(function(manifest){
+      var frames=[];
+      for(var i=1;i<=manifest.frames;i++){
+        var nome=manifest.padrao.replace("%03d", String(i).padStart(3,"0"));
+        frames.push("/resultados/"+pasta+"/"+nome);
+      }
+      return frames;
+    });
+}
+
+function arrancarViewer(frames, total){
+  var api=window.initSpinViewer(viewer,{frames:frames,loop:true});
+  slider.max=total-1;
+  slider.value=0;
+  indice.textContent="1 / "+total;
+  slider.addEventListener("input",function(){
+    var i=Number(slider.value);
+    api.goToFrame(i);
+    indice.textContent=(i+1)+" / "+total;
+  });
+}
+
+var pasta=new URLSearchParams(location.search).get("pasta");
+
+if(pasta){
+  descricao.innerHTML='A mostrar os fotogramas reais de <b>'+pasta+'</b> (gerados a partir de um vídeo processado). Arrasta com o rato ou o dedo para "rodar".';
+  carregarFotogramasReais(pasta)
+    .then(function(frames){ arrancarViewer(frames, frames.length); })
+    .catch(function(erro){
+      descricao.textContent="Erro ao carregar a pasta \""+pasta+"\": "+erro.message;
+    });
+}else{
+  var frames=gerarFotogramasSinteticos(12);
+  arrancarViewer(frames, frames.length);
+}
+})();
+</script>
+</body>
+</html>

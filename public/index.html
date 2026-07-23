@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-AO">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>depthmap-cli — vídeo para visualizador 360°</title>
+<style>
+:root{
+  --ink:#141119;--mut:#8A8590;--line:#2A2632;--bg:#0E0C13;--panel:#1A1720;
+  --accent:#E8A13C;--ok:#5CC98F;--err:#E5484D;--sans:system-ui,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#F2F0F5;font-family:var(--sans);min-height:100vh}
+.wrap{max-width:960px;margin:0 auto;padding:32px 20px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+h1{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0}
+.sub{color:var(--mut);font-size:13.5px;margin:4px 0 0}
+
+.aviso-ffmpeg{background:rgba(229,72,77,.1);border:1px solid var(--err);border-radius:12px;padding:12px 16px;margin-bottom:20px;font-size:12.5px;color:#F2F0F5;white-space:pre-wrap;display:none}
+.aviso-ffmpeg.visivel{display:block}
+
+.drop{border:2px dashed var(--line);border-radius:16px;padding:44px 20px;text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.over{border-color:var(--accent);background:rgba(232,161,60,.06)}
+.drop input{display:none}
+.drop p{margin:0;color:var(--mut);font-size:14px;font-weight:600}
+.drop p b{color:#F2F0F5}
+
+.lista{margin-top:24px;display:grid;gap:12px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center}
+.item .ph{width:64px;height:64px;border-radius:10px;background:#252030;display:grid;place-items:center;font-size:11px;color:var(--mut)}
+.item .nome{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .msg{font-size:12px;color:var(--mut);margin-top:3px;white-space:pre-wrap}
+.item .msg.erro{color:var(--err)}
+.item a.download{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:800;color:#F2F0F5;white-space:nowrap}
+.item a.download:hover{border-color:var(--accent)}
+.spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:girar .7s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+
+.item .spin{width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;background:#000;position:relative;grid-column:1/-1;order:3;margin-top:6px}
+.spin-viewer__dica{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div>
+<h1>depthmap-cli</h1>
+<p class="sub">Arrasta um vídeo para extrair fotogramas e gerar o visualizador "arrastar para rodar".</p>
+</div>
+</header>
+
+<div class="aviso-ffmpeg" id="avisoFfmpeg"></div>
+
+<label class="drop" id="drop">
+<input type="file" id="ficheiro" accept="video/*" multiple>
+<p><b>Arrasta os vídeos para aqui</b><br>ou toca para escolher — podes seleccionar vários de uma vez</p>
+</label>
+
+<div class="lista" id="lista"></div>
+</div>
+
+<script type="module" src="/spin-viewer.js"></script>
+<script type="module">
+(function(){
+"use strict";
+var drop=document.getElementById("drop");
+var input=document.getElementById("ficheiro");
+var lista=document.getElementById("lista");
+var avisoFfmpeg=document.getElementById("avisoFfmpeg");
+
+/* ---------- estado do ffmpeg ---------- */
+fetch("/api/ffmpeg-estado").then(function(r){return r.json();}).then(function(d){
+  if(!d.disponivel){
+    avisoFfmpeg.textContent="O ffmpeg não está instalado neste computador — o processamento de vídeo não vai funcionar até instalares.\n\nWindows: winget install ffmpeg\nmacOS: brew install ffmpeg\nLinux: sudo apt install ffmpeg";
+    avisoFfmpeg.classList.add("visivel");
+  }
+}).catch(function(){});
+
+/* ---------- drag & drop ---------- */
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add("over");});
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("over");});
+});
+drop.addEventListener("drop",function(e){
+  var ficheiros=e.dataTransfer.files;
+  if(ficheiros&&ficheiros.length)processarLista(ficheiros);
+});
+input.addEventListener("change",function(){
+  if(input.files.length)processarLista(input.files);
+  input.value="";
+});
+
+/* ---------- processamento sequencial (um de cada vez, para não sobrecarregar o CPU) ---------- */
+function processarLista(ficheiros){
+  Array.prototype.forEach.call(ficheiros,function(f){
+    if(!/^video\//.test(f.type))return;
+    adicionarVideoNaFila(f);
+  });
+}
+
+function adicionarVideoNaFila(ficheiro){
+  var item=document.createElement("div");
+  item.className="item";
+  item.innerHTML=
+    '<span class="ph">vídeo</span>'+
+    '<div><div class="nome">'+ficheiro.name+'</div><div class="msg"><span class="spinner"></span> a extrair fotogramas…</div></div>'+
+    '<span></span>';
+  lista.prepend(item);
+
+  var fd=new FormData();
+  fd.append("video",ficheiro,ficheiro.name);
+
+  fetch("/api/processar-video",{method:"POST",body:fd})
+    .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});})
+    .then(function(res){
+      var msg=item.querySelector(".msg");
+      if(!res.ok){
+        msg.className="msg erro";
+        msg.textContent="Erro: "+(res.d.erro||"falha desconhecida")+(res.d.instrucoes?"\n"+res.d.instrucoes:"");
+        return;
+      }
+      msg.textContent="concluído — arrasta abaixo para rodar";
+
+      var acao=item.querySelector("span:last-child");
+      var link=document.createElement("a");
+      link.className="download";link.href=res.d.zip;link.download="";link.textContent="Descarregar fotogramas (.zip)";
+      acao.replaceWith(link);
+
+      var spin=document.createElement("div");
+      spin.className="spin";
+      item.appendChild(spin);
+      window.initSpinViewer(spin,{frames:res.d.frames,loop:true});
+    })
+    .catch(function(erro){
+      var msg=item.querySelector(".msg");
+      msg.className="msg erro";
+      msg.textContent="Erro de rede: "+erro.message;
+    });
+}
+})();
+</script>
+</body>
+</html>
