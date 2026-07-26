@@ -24,7 +24,9 @@ export function initSpinViewer(elementoContentor, opcoes) {
 
   elementoContentor.classList.add('spin-viewer');
   elementoContentor.style.position = elementoContentor.style.position || 'relative';
+  elementoContentor.style.overflow = elementoContentor.style.overflow || 'hidden';
   elementoContentor.style.touchAction = 'pan-y';
+  elementoContentor.style.cursor = 'grab';
 
   const img = document.createElement('img');
   img.className = 'spin-viewer__frame';
@@ -52,6 +54,22 @@ export function initSpinViewer(elementoContentor, opcoes) {
   dica.className = 'spin-viewer__dica';
   dica.textContent = 'arrasta para rodar';
   elementoContentor.appendChild(dica);
+
+  const indicadorZoom = document.createElement('div');
+  indicadorZoom.className = 'spin-viewer__zoom';
+  indicadorZoom.style.position = 'absolute';
+  indicadorZoom.style.top = '10px';
+  indicadorZoom.style.right = '10px';
+  indicadorZoom.style.background = 'rgba(0,0,0,.55)';
+  indicadorZoom.style.color = '#fff';
+  indicadorZoom.style.fontSize = '11px';
+  indicadorZoom.style.fontWeight = '700';
+  indicadorZoom.style.padding = '4px 10px';
+  indicadorZoom.style.borderRadius = '999px';
+  indicadorZoom.style.pointerEvents = 'none';
+  indicadorZoom.style.opacity = '0';
+  indicadorZoom.style.transition = 'opacity .2s';
+  elementoContentor.appendChild(indicadorZoom);
 
   /** Pré-carrega os fotogramas em segundo plano, actualizando a barra de progresso. */
   function preCarregar() {
@@ -91,6 +109,53 @@ export function initSpinViewer(elementoContentor, opcoes) {
   function larguraDeReferencia() {
     return opcoes.larguraArrasto || elementoContentor.clientWidth || 300;
   }
+
+  const ZOOM_MINIMO = 1;
+  const ZOOM_MAXIMO = 3;
+  let zoomActual = 1;
+  let temporizadorIndicadorZoom = null;
+
+  /** Aplica um novo nível de zoom (sempre entre ZOOM_MINIMO e ZOOM_MAXIMO), centrado num ponto do contentor. */
+  function aplicarZoom(novoZoom, origemXPercent, origemYPercent) {
+    zoomActual = Math.max(ZOOM_MINIMO, Math.min(ZOOM_MAXIMO, novoZoom));
+    if (origemXPercent != null) {
+      img.style.transformOrigin = `${origemXPercent}% ${origemYPercent}%`;
+    }
+    img.style.transform = zoomActual === 1 ? '' : `scale(${zoomActual})`;
+
+    clearTimeout(temporizadorIndicadorZoom);
+    if (zoomActual === 1) {
+      indicadorZoom.style.opacity = '0';
+    } else {
+      indicadorZoom.textContent = `${Math.round(zoomActual * 100)}%`;
+      indicadorZoom.style.opacity = '1';
+      temporizadorIndicadorZoom = setTimeout(() => { indicadorZoom.style.opacity = '0'; }, 1000);
+    }
+  }
+
+  function origemRelativa(x, y) {
+    const rect = elementoContentor.getBoundingClientRect();
+    return {
+      x: rect.width ? ((x - rect.left) / rect.width) * 100 : 50,
+      y: rect.height ? ((y - rect.top) / rect.height) * 100 : 50,
+    };
+  }
+
+  function aoRodaRato(e) {
+    e.preventDefault();
+    const origem = origemRelativa(e.clientX, e.clientY);
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    aplicarZoom(zoomActual * factor, origem.x, origem.y);
+  }
+
+  function distanciaEntreToques(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  }
+
+  let pinçaDistanciaInicial = 0;
+  let pinçaZoomInicial = 1;
 
   let aArrastar = false;
   let xInicial = 0;
@@ -132,6 +197,7 @@ export function initSpinViewer(elementoContentor, opcoes) {
   function aoMouseDown(e) {
     pararDica();
     iniciarArrasto(e.clientX, e.clientY);
+    elementoContentor.style.cursor = 'grabbing';
     window.addEventListener('mousemove', aoMouseMove);
     window.addEventListener('mouseup', aoMouseUp);
   }
@@ -140,16 +206,34 @@ export function initSpinViewer(elementoContentor, opcoes) {
   }
   function aoMouseUp() {
     terminarArrasto();
+    elementoContentor.style.cursor = 'grab';
     window.removeEventListener('mousemove', aoMouseMove);
     window.removeEventListener('mouseup', aoMouseUp);
   }
 
   function aoTouchStart(e) {
+    if (e.touches.length === 2) {
+      aArrastar = false;
+      pinçaDistanciaInicial = distanciaEntreToques(e.touches);
+      pinçaZoomInicial = zoomActual;
+      return;
+    }
     pararDica();
     const t = e.touches[0];
     iniciarArrasto(t.clientX, t.clientY);
   }
   function aoTouchMove(e) {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      pararDica();
+      const distanciaActual = distanciaEntreToques(e.touches);
+      const origem = origemRelativa(
+        (e.touches[0].clientX + e.touches[1].clientX) / 2,
+        (e.touches[0].clientY + e.touches[1].clientY) / 2
+      );
+      aplicarZoom(pinçaZoomInicial * (distanciaActual / pinçaDistanciaInicial), origem.x, origem.y);
+      return;
+    }
     const t = e.touches[0];
     moverArrasto(t.clientX, t.clientY, e);
   }
@@ -158,6 +242,7 @@ export function initSpinViewer(elementoContentor, opcoes) {
   }
 
   elementoContentor.addEventListener('mousedown', aoMouseDown);
+  elementoContentor.addEventListener('wheel', aoRodaRato, { passive: false });
   elementoContentor.addEventListener('touchstart', aoTouchStart, { passive: true });
   elementoContentor.addEventListener('touchmove', aoTouchMove, { passive: false });
   elementoContentor.addEventListener('touchend', aoTouchEnd);
@@ -177,7 +262,9 @@ export function initSpinViewer(elementoContentor, opcoes) {
   function destroy() {
     destruido = true;
     clearInterval(temporizadorBalanco);
+    clearTimeout(temporizadorIndicadorZoom);
     elementoContentor.removeEventListener('mousedown', aoMouseDown);
+    elementoContentor.removeEventListener('wheel', aoRodaRato);
     elementoContentor.removeEventListener('touchstart', aoTouchStart);
     elementoContentor.removeEventListener('touchmove', aoTouchMove);
     elementoContentor.removeEventListener('touchend', aoTouchEnd);
